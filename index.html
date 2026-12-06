@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Party Stack 18+</title>
+<title>Party Stack 18+ PRO</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
@@ -23,21 +23,22 @@
   }
   
   .top-bar { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-  .score { font-size: 56px; font-weight: 900; color: #fff; text-shadow: 0 0 20px #ff3fa4; line-height: 1; }
+  .score { font-size: 56px; font-weight: 900; color: #fff; text-shadow: 0 0 20px #ff3fa4; line-height: 1; font-variant-numeric: tabular-nums; }
   .high-score { font-size: 14px; color: #b388ff; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; }
   
   .combo {
     font-size: 24px; font-weight: 900; color: #00e5ff;
     text-shadow: 0 0 15px #00e5ff; opacity: 0;
-    transition: opacity 0.2s, transform 0.2s; transform: scale(0.8);
+    transition: opacity 0.2s, transform 0.2s; transform: scale(0.8) translateY(-20px);
+    position: absolute; top: 120px; width: 100%; text-align: center;
   }
-  .combo.show { opacity: 1; transform: scale(1.2); }
+  .combo.show { opacity: 1; transform: scale(1.2) translateY(0); }
 
   #overlay {
     position: absolute; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 20px; text-align: center;
-    background: rgba(10, 5, 16, 0.85); backdrop-filter: blur(10px);
-    pointer-events: auto; transition: opacity 0.3s;
+    background: rgba(10, 5, 16, 0.85); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    pointer-events: auto; transition: opacity 0.3s; z-index: 10;
   }
   #overlay.hidden { opacity: 0; pointer-events: none; }
   
@@ -61,14 +62,14 @@
   <div class="top-bar">
     <div class="score" id="scoreDisplay">0</div>
     <div class="high-score">Рекорд: <span id="highDisplay">0</span></div>
-    <div class="combo" id="comboDisplay">ИДЕАЛЬНО! x2</div>
   </div>
-  <div style="text-align: center; opacity: 0.5; font-size: 14px; animation: pulse 2s infinite;">Нажми, чтобы поставить блок</div>
+  <div class="combo" id="comboDisplay">ИДЕАЛЬНО! x2</div>
+  <div style="text-align: center; opacity: 0.5; font-size: 14px; margin-bottom: 20px; animation: pulse 2s infinite;">Нажми, чтобы поставить блок</div>
 </div>
 
 <div id="overlay">
   <h1 id="ovTitle">Party Stack 18+</h1>
-  <p id="ovText">Строй самую высокую башню на вечеринке. Попадай идеально ровно, чтобы получать комбо!</p>
+  <p id="ovText">Строй самую высокую башню на вечеринке.<br>Попадай ровно по центру, чтобы получать комбо!</p>
   <button class="btn" id="startBtn">Начать</button>
 </div>
 
@@ -119,15 +120,30 @@
   let blocks = [];
   let currentBlock = null;
   let particles = [];
+  let stars = [];
   let score = 0;
   let highScore = 0;
   let combo = 1;
-  let gameState = 'menu'; // menu, playing, gameover
+  let gameState = 'menu'; 
   let cameraY = 0;
-  let baseSpeed = 3;
-  let speed = 3;
+  let baseSpeed = 3.5;
+  let speed = 3.5;
   let baseWidth = 0;
-  let blockHeight = 30;
+  let blockHeight = 0;
+
+  /* ---------- Фон (Звезды) ---------- */
+  function initStars() {
+    stars = [];
+    for(let i=0; i<50; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        size: Math.random() * 2 + 1,
+        speed: Math.random() * 0.5 + 0.1
+      });
+    }
+  }
+  initStars();
 
   /* ---------- Загрузка рекорда ---------- */
   function loadHighScore() {
@@ -152,7 +168,8 @@
 
   /* ---------- Инициализация ---------- */
   function initGame() {
-    baseWidth = Math.min(W * 0.6, 250);
+    // Делаем базовый блок чуть шире, чтобы новичкам было легче
+    baseWidth = Math.min(W * 0.7, 300);
     blockHeight = baseWidth / 4;
     blocks = [];
     particles = [];
@@ -163,9 +180,12 @@
     scoreEl.textContent = '0';
     comboEl.classList.remove('show');
 
-    // Базовый блок
+    // Базовый блок (фундамент)
     blocks.push({
-      x: W/2 - baseWidth/2, y: H - 100, w: baseWidth, h: blockHeight,
+      x: W/2 - baseWidth/2, 
+      y: H - 120, // Опускаем чуть выше нижнего края
+      w: baseWidth, 
+      h: blockHeight,
       color: COLORS[Math.floor(Math.random()*COLORS.length)],
       emoji: EMOJIS[Math.floor(Math.random()*EMOJIS.length)],
       isBase: true
@@ -196,18 +216,25 @@
     const prev = blocks[blocks.length - 1];
     const curr = currentBlock;
     
-    // Вычисляем пересечение
+    // Вычисляем пересечение (насколько блок наложился на предыдущий)
     const overlapLeft = Math.max(curr.x, prev.x);
     const overlapRight = Math.min(curr.x + curr.w, prev.x + prev.w);
     const overlapWidth = overlapRight - overlapLeft;
 
     if (overlapWidth <= 0) {
-      // Промах - Game Over
+      // Полный промах - Game Over
       gameState = 'gameover';
       playSound(100, 'sawtooth', 0.5, 0.2);
       haptic('heavy');
       saveHighScore();
-      showGameOver();
+      
+      // Анимация падения всего блока
+      particles.push({
+        x: curr.x + curr.w/2, y: curr.y, vx: 0, vy: 2, 
+        life: 1, color: curr.color, size: curr.w, isBlock: true, emoji: curr.emoji
+      });
+      
+      setTimeout(showGameOver, 500);
       return;
     }
 
@@ -218,18 +245,18 @@
     if (isPerfect) {
       combo++;
       score += 10 * combo;
-      playSound(800 + combo * 100, 'sine', 0.15, 0.15);
+      playSound(600 + (combo * 50), 'sine', 0.15, 0.15);
       haptic('medium');
-      finalX = prev.x; // Выравниваем идеально
+      finalX = prev.x; 
       
       comboEl.textContent = `ИДЕАЛЬНО! x${combo}`;
       comboEl.classList.add('show');
       setTimeout(() => comboEl.classList.remove('show'), 1000);
       
-      // Дополнительные искры за идеал
+      // Взрыв искр
       for(let i=0; i<15; i++) {
         particles.push({
-          x: curr.x + curr.w/2, y: curr.y, vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10 - 5,
+          x: curr.x + curr.w/2, y: curr.y, vx: (Math.random()-0.5)*12, vy: (Math.random()-0.5)*12 - 2,
           life: 1, color: '#00e5ff', size: Math.random()*4+2
         });
       }
@@ -240,24 +267,24 @@
       haptic('light');
     }
 
-    // Отрезаем лишнее
+    // Отрезаем лишнюю часть
     const cutOffWidth = curr.w - overlapWidth;
     if (cutOffWidth > 0) {
       const cutX = curr.x < prev.x ? curr.x : prev.x + prev.w;
-      // Анимация падения отрезанной части
+      // Летящий обрезок
       particles.push({
-        x: cutX + cutOffWidth/2, y: curr.y, vx: (curr.x < prev.x ? -2 : 2), vy: 0,
+        x: cutX + cutOffWidth/2, y: curr.y, vx: (curr.x < prev.x ? -3 : 3), vy: -2,
         life: 1, color: curr.color, size: cutOffWidth, isBlock: true, emoji: curr.emoji
       });
     }
 
-    // Фиксируем блок
+    // Приземляем блок
     curr.x = finalX;
     curr.w = overlapWidth;
     blocks.push({ ...curr });
     scoreEl.textContent = score;
 
-    // Ускоряем игру
+    // Ускоряем игру с каждым блоком
     speed = baseSpeed + (blocks.length * 0.15);
     spawnBlock();
   }
@@ -265,58 +292,84 @@
   /* ---------- Цикл отрисовки ---------- */
   function loop() {
     requestAnimationFrame(loop);
-    ctx.clearRect(0, 0, W, H);
-
-    // Фоновый градиент / звезды
+    
+    // Очистка экрана и отрисовка фона
     ctx.fillStyle = '#0a0510';
     ctx.fillRect(0, 0, W, H);
+    
+    // Движение звезд
+    stars.forEach(s => {
+      s.y += s.speed;
+      if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+      ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.5 + 0.1})`;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI*2); ctx.fill();
+    });
 
     if (gameState === 'playing' && currentBlock) {
-      // Движение текущего блока
+      // Движение текущего блока влево-вправо
       currentBlock.x += speed * currentBlock.direction;
       if (currentBlock.x <= 0) { currentBlock.x = 0; currentBlock.direction = 1; }
       if (currentBlock.x + currentBlock.w >= W) { currentBlock.x = W - currentBlock.w; currentBlock.direction = -1; }
 
-      // Плавная камера (сдвигаем вниз, если башня растет)
-      const targetCamY = Math.max(0, (blocks.length * blockHeight) - (H / 2));
+      // Логика камеры: плавно сдвигаем экран вниз, когда башня растет
+      const topBlock = blocks[blocks.length - 1];
+      let targetCamY = 0;
+      // Если верхний блок поднялся выше 1/3 экрана, начинаем скроллить
+      if (topBlock.y < H / 3) {
+          targetCamY = (H / 3) - topBlock.y;
+      }
       cameraY += (targetCamY - cameraY) * 0.1;
     }
 
     ctx.save();
-    // Применяем камеру (сдвигаем всё вниз)
-    ctx.translate(0, cameraY + (H - 100) - (blocks.length * blockHeight) + 100); 
+    ctx.translate(0, cameraY); // Применяем камеру ко всем блокам
     
     // Рисуем башню
     blocks.forEach(b => drawBlock(b));
 
-    // Рисуем текущий падающий блок
+    // Рисуем текущий падающий блок и линию прицела
     if (gameState === 'playing' && currentBlock) {
       drawBlock(currentBlock);
+      
       // Линия прицела
       ctx.beginPath();
       ctx.setLineDash([5, 5]);
-      ctx.moveTo(currentBlock.x, currentBlock.y);
-      ctx.lineTo(currentBlock.x, H + cameraY);
-      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.moveTo(currentBlock.x + currentBlock.w / 2, currentBlock.y + currentBlock.h);
+      ctx.lineTo(currentBlock.x + currentBlock.w / 2, H + Math.abs(cameraY));
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 2;
       ctx.stroke();
       ctx.setLineDash([]);
     }
-
     ctx.restore();
 
-    // Обработка частиц
+    // Обработка частиц (искры и отвалившиеся куски)
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx; p.y += p.vy; 
-      if (!p.isBlock) p.vy += 0.5; 
+      
+      if (p.isBlock) {
+        p.vy += 0.4; // Гравитация для кусков
+      } else {
+        p.vy += 0.5; // Гравитация для искр
+        p.vx *= 0.98; // Трение
+      }
+      
       p.life -= 0.02;
 
-      if (p.life <= 0 || p.y > H + 100) { particles.splice(i, 1); continue; }
+      if (p.life <= 0 || p.y > H + 200) { particles.splice(i, 1); continue; }
       
-      ctx.globalAlpha = p.life;
+      ctx.globalAlpha = Math.max(0, p.life);
       if (p.isBlock) {
         ctx.fillStyle = p.color;
         ctx.fillRect(p.x - p.size/2, p.y, p.size, blockHeight);
+        // Эмодзи на отвалившемся куске
+        if(p.size > 30) {
+          ctx.font = `${Math.min(p.size * 0.5, blockHeight * 0.8)}px "Apple Color Emoji",serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#fff';
+          ctx.fillText(p.emoji, p.x, p.y + blockHeight/2);
+        }
       } else {
         ctx.fillStyle = p.color;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
@@ -326,13 +379,13 @@
   }
 
   function drawBlock(b) {
-    // Свечение
+    // Свечение (неон)
     ctx.shadowColor = b.color;
     ctx.shadowBlur = 15;
     ctx.fillStyle = b.color;
     
     // Скругленные углы
-    const r = 6;
+    const r = 8;
     ctx.beginPath();
     ctx.moveTo(b.x + r, b.y);
     ctx.arcTo(b.x + b.w, b.y, b.x + b.w, b.y + b.h, r);
@@ -342,14 +395,14 @@
     ctx.closePath();
     ctx.fill();
 
-    // Внутренняя тень для объема
+    // Блик сверху для объема
     ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(255,255,255,0.2)';
-    ctx.fillRect(b.x + 4, b.y + 4, b.w - 8, 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.fillRect(b.x + 4, b.y + 4, b.w - 8, Math.max(4, b.h * 0.15));
 
-    // Эмодзи по центру
+    // Эмодзи
     if (b.w > 30) {
-      ctx.font = `${Math.min(b.w * 0.5, b.h * 0.8)}px "Apple Color Emoji","Segoe UI Emoji",serif`;
+      ctx.font = `${Math.min(b.w * 0.5, b.h * 0.7)}px "Apple Color Emoji","Segoe UI Emoji",serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#fff';
@@ -373,6 +426,8 @@
     document.getElementById('ovTitle').textContent = 'Вечеринка окончена 🥴';
     document.getElementById('ovText').innerHTML = `Высота башни: <b>${blocks.length}</b> блоков<br>Очки: <b>${score}</b>`;
     document.getElementById('startBtn').textContent = 'Ещё раз';
+    // Сбрасываем оставшиеся куски
+    particles = particles.filter(p => !p.isBlock);
   }
 
   document.getElementById('startBtn').onclick = (e) => {

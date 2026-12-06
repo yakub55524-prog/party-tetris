@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Party Tetris 18+</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 0%, #2a0f3d 0%, #120a1f 45%, #07060d 100%);
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+  #app {
+    height: 100%; display: flex; flex-direction: column;
+    align-items: center; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .hud {
+    width: 100%; max-width: 360px; display: flex; gap: 8px; margin-bottom: 8px;
+  }
+  .stat {
+    flex: 1; background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,110,200,.22);
+    border-radius: 12px; padding: 6px 4px; text-align: center;
+  }
+  .stat b { display: block; font-size: 16px; color: #ff7bd5; letter-spacing: .5px; }
+  .stat span { font-size: 9px; opacity: .55; text-transform: uppercase; letter-spacing: 1px; }
+
+  #boardWrap {
+    position: relative; border-radius: 16px; overflow: hidden;
+    background: rgba(10,6,20,.75);
+    border: 1px solid rgba(255,110,200,.3);
+    box-shadow: 0 0 40px rgba(255,60,180,.18), inset 0 0 40px rgba(120,0,180,.15);
+    touch-action: none;
+  }
+  canvas { display: block; }
+
+  #toast {
+    position: absolute; left: 50%; top: 16%;
+    transform: translate(-50%, -10px) scale(.95);
+    background: rgba(255,60,180,.92); color: #fff;
+    padding: 7px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: .25s;
+    box-shadow: 0 6px 20px rgba(255,60,180,.5);
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+  #overlay, #ageGate {
+    position: absolute; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; text-align: center; padding: 20px;
+    background: rgba(8,4,16,.9); backdrop-filter: blur(6px);
+  }
+  #overlay.show, #ageGate.show { display: flex; }
+  #overlay h2, #ageGate h2 { margin: 0; font-size: 20px; color: #ff7bd5; }
+  #overlay p, #ageGate p { margin: 0; font-size: 12px; opacity: .7; line-height: 1.5; }
+  .btn {
+    border: 1px solid rgba(255,110,200,.5); background: linear-gradient(135deg, #ff3fa4, #a53bff);
+    color: #fff; font-weight: 700; font-size: 14px;
+    padding: 11px 22px; border-radius: 12px; cursor: pointer; touch-action: manipulation;
+  }
+  .btn.ghost { background: transparent; border-color: rgba(255,255,255,.2); color: #bbb; font-weight: 500; }
+
+  .next {
+    display: flex; align-items: center; gap: 8px; margin: 8px 0 6px;
+    font-size: 10px; letter-spacing: 2px; opacity: .55; text-transform: uppercase;
+  }
+  #nextEmoji { font-size: 22px; }
+
+  .controls { width: 100%; max-width: 360px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .ctrl {
+    height: 52px; border-radius: 14px; font-size: 20px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,110,200,.25);
+    color: #ffb3e6; display: flex; align-items: center; justify-content: center;
+    touch-action: none; cursor: pointer; transition: .1s;
+  }
+  .ctrl:active { background: rgba(255,60,180,.3); transform: scale(.96); }
+  .ctrl.wide { grid-column: span 1; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hud">
+    <div class="stat"><b id="hudScore">0</b><span>Очки</span></div>
+    <div class="stat"><b id="hudLevel">1</b><span>Уровень</span></div>
+    <div class="stat"><b id="hudLines">0</b><span>Линии</span></div>
+  </div>
+
+  <div class="next">Далее <span id="nextEmoji">🍸</span></div>
+
+  <div id="boardWrap">
+    <canvas id="game"></canvas>
+    <div id="toast"></div>
+    <div id="overlay"></div>
+    <div id="ageGate">
+      <h2>🔞 Вход 18+</h2>
+      <p>Здесь взрослая вечеринка: алкоголь, флирт и плохие решения.<br>Игра содержит намёки и юмор для взрослых.</p>
+      <button class="btn" id="gateYes">Мне есть 18</button>
+      <button class="btn ghost" id="gateNo">Мне нет 18</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl" id="bLeft">◀</div>
+    <div class="ctrl" id="bRot">⟳</div>
+    <div class="ctrl" id="bRight">▶</div>
+    <div class="ctrl" id="bDown">▼</div>
+    <div class="ctrl" id="bDrop">⤓</div>
+    <div class="ctrl wide" id="bPause">⏸</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const tg = window.Telegram?.WebApp;
+  try { tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('#120a1f'); tg?.setBackgroundColor?.('#07060d'); } catch(e){}
+  const haptic = (t='light') => { try { tg?.HapticFeedback?.impactOccurred(t); } catch(e){} };
+
+  /* ---------- Age gate ---------- */
+  const gate = document.getElementById('ageGate');
+  const OVERLAY_KEY = 'pt18_ok';
+  if (localStorage.getItem(OVERLAY_KEY) === '1') gate.classList.remove('show');
+  else gate.classList.add('show');
+
+  document.getElementById('gateYes').onclick = () => {
+    localStorage.setItem(OVERLAY_KEY, '1');
+    gate.classList.remove('show');
+    startGame();
+  };
+  document.getElementById('gateNo').onclick = () => {
+    gate.innerHTML = '<h2>Не сегодня</h2><p>Возвращайся, когда подрастёшь 🍸</p>';
+  };
+
+  /* ---------- Поле и фигуры ---------- */
+  const COLS = 10, ROWS = 20;
+  const SHAPES = [
+    { e: '🍾', c: '#7ee787', m: [[1,1,1,1]] },              // бутылка
+    { e: '💍', c: '#ffd93d', m: [[1,1],[1,1]] },            // кольцо
+    { e: '🍸', c: '#6ec6ff', m: [[0,1,0],[1,1,1]] },        // мартини
+    { e: '🎭', c: '#b388ff', m: [[0,1,1],[1,1,0]] },        // маска
+    { e: '🌶️', c: '#ff6b6b', m: [[1,1,0],[0,1,1]] },       // перчик
+    { e: '👠', c: '#ff8fb1', m: [[1,0,0],[1,1,1]] },        // туфелька
+    { e: '🍒', c: '#ff4d6d', m: [[0,0,1],[1,1,1]] },        // вишенки
+  ];
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('boardWrap');
+  let BLOCK = 20;
+
+  let board, cur, next, score, lines, level, running, paused, over, dropTimer, dropInterval, lastT;
+
+  function newBoard(){ return Array.from({length:ROWS}, () => Array(COLS).fill(null)); }
+
+  function randPiece(){
+    const s = SHAPES[Math.floor(Math.random()*SHAPES.length)];
+    const m = s.m.map(r => r.slice());
+    return { m, e: s.e, c: s.c, x: Math.floor((COLS - m[0].length)/2), y: 0 };
+  }
+
+  function collide(m, px, py){
+    for (let r=0; r<m.length; r++){
+      for (let c=0; c<m[r].length; c++){
+        if (!m[r][c]) continue;
+        const x = px + c, y = py + r;
+        if (x < 0 || x >= COLS || y >= ROWS) return true;
+        if (y >= 0 && board[y][x]) return true;
+      }
+    }
+    return false;
+  }
+
+  function rotateCW(m){
+    const R = m.length, C = m[0].length;
+    const out = Array.from({length:C}, () => Array(R).fill(0));
+    for (let r=0; r<R; r++) for (let c=0; c<C; c++) out[c][R-1-r] = m[r][c];
+    return out;
+  }
+
+  function spawn(){
+    cur = next || randPiece();
+    next = randPiece();
+    document.getElementById('nextEmoji').textContent = next.e;
+    dropTimer = 0;
+    if (collide(cur.m, cur.x, cur.y)) endGame();
+  }
+
+  function lockPiece(){
+    for (let r=0; r<cur.m.length; r++)
+      for (let c=0; c<cur.m[r].length; c++)
+        if (cur.m[r][c]){
+          const x = cur.x + c, y = cur.y + r;
+          if (y >= 0) board[y][x] = { c: cur.c, e: cur.e };
+        }
+    clearLines();
+    spawn();
+  }
+
+  const PHRASES = {
+    1: ['Неплохо 😏', 'Ещё по одной?', 'Разогрев...'],
+    2: ['Вечеринка набирает обороты', 'Кто-то зажигает 🔥', 'Двойная порция'],
+    3: ['Ты в ударе 💃', 'Тройная — бармен завидует', 'Ещё чуть-чуть!'],
+    4: ['ТЕТРИС! 🍾 Бармен в шоке', 'ВСЁ, ВЕЧЕРИНКА ТВОЯ 🎉', 'Четыре подряд! 🥂']
+  };
+
+  function clearLines(){
+    let cleared = 0;
+    for (let r = ROWS-1; r >= 0; r--){
+      if (board[r].every(cell => cell)){
+        board.splice(r, 1);
+        board.unshift(Array(COLS).fill(null));
+        cleared++; r++;
+      }
+    }
+    if (cleared){
+      score += [0,100,300,500,800][cleared] * level;
+      lines += cleared;
+      const nl = 1 + Math.floor(lines/10);
+      if (nl !== level){ level = nl; dropInterval = Math.max(70, 800 - (level-1)*70); toast(`Уровень ${level} 🥂`); }
+      const arr = PHRASES[cleared];
+      toast(arr[Math.floor(Math.random()*arr.length)]);
+      haptic(cleared === 4 ? 'heavy' : 'medium');
+      updateHUD();
+    }
+  }
+
+  /* ---------- Управление ---------- */
+  function move(dx){ if (!active()) return; if (!collide(cur.m, cur.x+dx, cur.y)) cur.x += dx; }
+  function softDrop(){
+    if (!active()) return;
+    if (!collide(cur.m, cur.x, cur.y+1)) { cur.y++; dropTimer = 0; }
+    else lockPiece();
+  }
+  function hardDrop(){
+    if (!active()) return;
+    let n = 0;
+    while (!collide(cur.m, cur.x, cur.y+1)) { cur.y++; n++; }
+    score += n * 2;
+    haptic('light');
+    lockPiece(); updateHUD();
+  }
+  function rotate(){
+    if (!active()) return;
+    const m = rotateCW(cur.m);
+    for (const k of [0,-1,1,-2,2]){
+      if (!collide(m, cur.x+k, cur.y)) { cur.m = m; cur.x += k; haptic('light'); return; }
+    }
+  }
+  const active = () => running && !paused && !over;
+
+  /* ---------- Игровой цикл ---------- */
+  function step(){
+    if (!collide(cur.m, cur.x, cur.y+1)) cur.y++;
+    else lockPiece();
+  }
+
+  function loop(t){
+    requestAnimationFrame(loop);
+    if (!lastT) lastT = t;
+    const dt = t - lastT; lastT = t;
+    if (active()){
+      dropTimer += dt;
+      if (dropTimer >= dropInterval){ dropTimer = 0; step(); }
+    }
+    draw();
+  }
+
+  /* ---------- Рендер ---------- */
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function cell(px, py, color, emoji, alpha = 1){
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    roundRect(px+1, py+1, BLOCK-2, BLOCK-2, BLOCK*0.22); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.22)';
+    roundRect(px+3, py+3, BLOCK-6, (BLOCK-6)*0.34, BLOCK*0.15); ctx.fill();
+    if (emoji && BLOCK > 16){
+      ctx.font = `${Math.floor(BLOCK*0.6)}px "Apple Color Emoji","Segoe UI Emoji",serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(emoji, px + BLOCK/2, py + BLOCK/2 + 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function draw(){
+    const W = BLOCK*COLS, H = BLOCK*ROWS;
+    ctx.clearRect(0,0,W,H);
+
+    // сетка
+    ctx.strokeStyle = 'rgba(255,110,200,.06)';
+    ctx.lineWidth = 1;
+    for (let x=1; x<COLS; x++){ ctx.beginPath(); ctx.moveTo(x*BLOCK,0); ctx.lineTo(x*BLOCK,H); ctx.stroke(); }
+    for (let y=1; y<ROWS; y++){ ctx.beginPath(); ctx.moveTo(0,y*BLOCK); ctx.lineTo(W,y*BLOCK); ctx.stroke(); }
+
+    // занятые клетки
+    for (let r=0; r<ROWS; r++)
+      for (let c=0; c<COLS; c++){
+        const b = board[r][c];
+        if (b) cell(c*BLOCK, r*BLOCK, b.c, b.e);
+      }
+
+    if (!cur || over) return;
+
+    // тень (куда упадёт)
+    let gy = cur.y;
+    while (!collide(cur.m, cur.x, gy+1)) gy++;
+    for (let r=0; r<cur.m.length; r++)
+      for (let c=0; c<cur.m[r].length; c++)
+        if (cur.m[r][c] && gy+r >= 0) cell((cur.x+c)*BLOCK, (gy+r)*BLOCK, cur.c, null, 0.16);
+
+    // текущая фигура
+    for (let r=0; r<cur.m.length; r++)
+      for (let c=0; c<cur.m[r].length; c++)
+        if (cur.m[r][c] && cur.y+r >= 0) cell((cur.x+c)*BLOCK, (cur.y+r)*BLOCK, cur.c, cur.e);
+  }
+
+  /* ---------- UI ---------- */
+  function updateHUD(){
+    document.getElementById('hudScore').textContent = score;
+    document.getElementById('hudLevel').textContent = level;
+    document.getElementById('hudLines').textContent = lines;
+  }
+
+  let toastTimer;
+  function toast(msg){
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1500);
+  }
+
+  const overlay = document.getElementById('overlay');
+  function showOverlay(html){ overlay.innerHTML = html; overlay.classList.add('show'); }
+  function hideOverlay(){ overlay.classList.remove('show'); }
+
+  /* ---------- Жизненный цикл ---------- */
+  function startGame(){
+    board = newBoard();
+    score = 0; lines = 0; level = 1;
+    dropInterval = 800; dropTimer = 0; lastT = 0;
+    running = true; paused = false; over = false;
+    next = randPiece();
+    spawn();
+    updateHUD();
+    hideOverlay();
+  }
+
+  function endGame(){
+    over = true; running = false;
+    const msgs = [
+      'Вечеринка закончилась. Такси вызвать? 🚕',
+      'Бармен разводит руками 🍸',
+      'Утро будет тяжёлым 😵',
+      'Соседи вызвали полицию 🚨'
+    ];
+    haptic('heavy');
+    showOverlay(`
+      <h2>Игра окончена</h2>
+      <p>${msgs[Math.floor(Math.random()*msgs.length)]}</p>
+      <p>Очки: <b>${score}</b> · Линии: <b>${lines}</b></p>
+      <button class="btn" id="btnRestart">Ещё раунд</button>
+    `);
+    document.getElementById('btnRestart').onclick = startGame;
+  }
+
+  function togglePause(){
+    if (!running || over) return;
+    paused = !paused;
+    if (paused) showOverlay(`
+      <h2>Пауза</h2>
+      <p>Перерыв на коктейль 🍹</p>
+      <button class="btn" id="btnResume">Продолжить</button>
+    `);
+    else hideOverlay();
+    const btn = document.getElementById('btnResume');
+    if (btn) btn.onclick = togglePause;
+  }
+
+  /* ---------- Resize ---------- */
+  function resize(){
+    const dpr = window.devicePixelRatio || 1;
+    const maxW = Math.min(window.innerWidth - 24, 380);
+    const maxH = window.innerHeight - 270;
+    BLOCK = Math.max(14, Math.floor(Math.min(maxW/COLS, maxH/ROWS)));
+    const w = BLOCK*COLS, h = BLOCK*ROWS;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    wrap.style.width = w + 'px';
+    wrap.style.height = h + 'px';
+    draw();
+  }
+  window.addEventListener('resize', resize);
+
+  /* ---------- Ввод ---------- */
+  document.addEventListener('keydown', e => {
+    if (['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key)) e.preventDefault();
+    if (e.key === 'ArrowLeft') move(-1);
+    else if (e.key === 'ArrowRight') move(1);
+    else if (e.key === 'ArrowDown') softDrop();
+    else if (e.key === 'ArrowUp') rotate();
+    else if (e.key === ' ') hardDrop();
+    else if (e.key.toLowerCase() === 'p') togglePause();
+  });
+
+  function hold(el, fn, speed = 55){
+    let t1, t2;
+    const start = e => {
+      e.preventDefault();
+      fn();
+      t1 = setTimeout(() => { t2 = setInterval(fn, speed); }, 200);
+    };
+    const stop = () => { clearTimeout(t1); clearInterval(t2); };
+    el.addEventListener('pointerdown', start);
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointerleave', stop);
+    el.addEventListener('pointercancel', stop);
+  }
+
+  hold(document.getElementById('bLeft'),  () => move(-1));
+  hold(document.getElementById('bRight'), () => move(1));
+  hold(document.getElementById('bDown'),  () => softDrop());
+  document.getElementById('bRot').onclick   = rotate;
+  document.getElementById('bDrop').onclick  = hardDrop;
+  document.getElementById('bPause').onclick = togglePause;
+
+  /* ---------- Старт ---------- */
+  board = newBoard();
+  score = 0; lines = 0; level = 1;
+  running = false; paused = false; over = false; dropInterval = 800;
+  next = randPiece();
+  document.getElementById('nextEmoji').textContent = next.e;
+  resize();
+  showOverlay(`
+    <h2>🍾 Party Tetris 18+</h2>
+    <p>Собирай линии из коктейлей, туфелек и масок.<br>Чем больше соберёшь — тем громче вечеринка.</p>
+    <button class="btn" id="btnStart">Начать вечеринку</button>
+  `);
+  document.getElementById('btnStart').onclick = startGame;
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

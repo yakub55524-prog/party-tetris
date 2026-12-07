@@ -3,442 +3,486 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Party Stack 18+ PRO</title>
+<title>Neon Protocol: VIP Hack</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
     margin: 0; padding: 0; height: 100%; overflow: hidden;
-    background: #0a0510; color: #fff;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #05010a; color: #fff; font-family: 'Courier New', Courier, monospace;
     touch-action: none;
   }
-  canvas { display: block; width: 100%; height: 100%; }
+  canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
   
   /* UI Слой */
   #ui {
     position: absolute; inset: 0; pointer-events: none;
     display: flex; flex-direction: column; justify-content: space-between;
-    padding: 20px; padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    padding: 20px; padding-top: calc(20px + env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
   }
   
-  .top-bar { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-  .score { font-size: 56px; font-weight: 900; color: #fff; text-shadow: 0 0 20px #ff3fa4; line-height: 1; font-variant-numeric: tabular-nums; }
-  .high-score { font-size: 14px; color: #b388ff; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; }
-  
-  .combo {
-    font-size: 24px; font-weight: 900; color: #00e5ff;
-    text-shadow: 0 0 15px #00e5ff; opacity: 0;
-    transition: opacity 0.2s, transform 0.2s; transform: scale(0.8) translateY(-20px);
-    position: absolute; top: 120px; width: 100%; text-align: center;
+  #story-box {
+    background: rgba(5, 1, 10, 0.8); border: 1px solid #ff00ff;
+    padding: 20px; border-radius: 8px; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    box-shadow: 0 0 20px rgba(255, 0, 255, 0.3); margin-top: 20px;
+    opacity: 0; transition: opacity 0.5s;
   }
-  .combo.show { opacity: 1; transform: scale(1.2) translateY(0); }
+  #story-box.active { opacity: 1; pointer-events: auto; }
+  #story-text { font-size: 16px; line-height: 1.5; color: #e0e0e0; min-height: 70px; text-shadow: 0 0 5px rgba(255,255,255,0.5); }
+  #story-btn {
+    display: none; margin-top: 15px; background: #ff00ff; color: #000;
+    border: none; padding: 10px 20px; font-weight: bold; font-family: inherit;
+    font-size: 16px; cursor: pointer; box-shadow: 0 0 15px #ff00ff; transition: 0.2s;
+  }
+  #story-btn:active { transform: scale(0.95); }
 
-  #overlay {
-    position: absolute; inset: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 20px; text-align: center;
-    background: rgba(10, 5, 16, 0.85); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    pointer-events: auto; transition: opacity 0.3s; z-index: 10;
+  /* Игровая зона */
+  .game-hud { display: flex; justify-content: space-between; font-size: 20px; font-weight: bold; color: #00ffff; text-shadow: 0 0 10px #00ffff; }
+  .combo-text { position: absolute; top: 30%; width: 100%; text-align: center; font-size: 30px; font-weight: bold; color: #ff00ff; text-shadow: 0 0 20px #ff00ff; opacity: 0; transition: 0.3s; }
+  .combo-text.show { opacity: 1; transform: scale(1.2); }
+
+  #start-screen {
+    position: absolute; inset: 0; background: rgba(5, 1, 10, 0.9);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10;
+    text-align: center;
   }
-  #overlay.hidden { opacity: 0; pointer-events: none; }
-  
-  h1 { margin: 0; font-size: 36px; color: #ff3fa4; text-shadow: 0 0 20px rgba(255,63,164,0.8); }
-  p { margin: 0; font-size: 16px; opacity: 0.8; line-height: 1.5; max-width: 80%; }
-  
-  .btn {
-    border: none; background: linear-gradient(135deg, #ff3fa4, #a53bff);
-    color: #fff; font-weight: 900; font-size: 18px;
-    padding: 16px 40px; border-radius: 16px; cursor: pointer;
-    box-shadow: 0 0 30px rgba(255,63,164,0.5); transition: transform 0.1s;
+  #start-screen h1 { font-size: 40px; color: #ff00ff; text-shadow: 0 0 30px #ff00ff; margin-bottom: 10px; letter-spacing: 5px; }
+  #start-screen p { color: #00ffff; margin-bottom: 30px; font-size: 14px; letter-spacing: 2px; }
+  #start-btn {
+    background: transparent; border: 2px solid #00ffff; color: #00ffff;
+    padding: 15px 40px; font-size: 20px; font-family: inherit; font-weight: bold;
+    cursor: pointer; box-shadow: 0 0 20px rgba(0, 255, 255, 0.5), inset 0 0 20px rgba(0, 255, 255, 0.2);
+    transition: 0.3s; text-transform: uppercase;
   }
-  .btn:active { transform: scale(0.95); }
+  #start-btn:active { background: #00ffff; color: #000; box-shadow: 0 0 40px #00ffff; }
 </style>
 </head>
 <body>
 
+<canvas id="bgCanvas"></canvas>
 <canvas id="gameCanvas"></canvas>
 
 <div id="ui">
-  <div class="top-bar">
-    <div class="score" id="scoreDisplay">0</div>
-    <div class="high-score">Рекорд: <span id="highDisplay">0</span></div>
+  <div class="game-hud">
+    <div>SCORE: <span id="hudScore">0</span></div>
+    <div>SYNC: <span id="hudSync">0%</span></div>
   </div>
-  <div class="combo" id="comboDisplay">ИДЕАЛЬНО! x2</div>
-  <div style="text-align: center; opacity: 0.5; font-size: 14px; margin-bottom: 20px; animation: pulse 2s infinite;">Нажми, чтобы поставить блок</div>
+  
+  <div class="combo-text" id="comboText">PERFECT</div>
+
+  <div id="story-box">
+    <div id="story-text"></div>
+    <button id="story-btn">Продолжить</button>
+  </div>
 </div>
 
-<div id="overlay">
-  <h1 id="ovTitle">Party Stack 18+</h1>
-  <p id="ovText">Строй самую высокую башню на вечеринке.<br>Попадай ровно по центру, чтобы получать комбо!</p>
-  <button class="btn" id="startBtn">Начать</button>
+<div id="start-screen">
+  <h1>NEON<br>PROTOCOL</h1>
+  <p>ВЗЛОМ СИСТЕМЫ КЛУБА "V.I.P."</p>
+  <button id="start-btn">Запустить</button>
 </div>
 
 <script>
 (() => {
   const tg = window.Telegram?.WebApp;
-  try { tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('#0a0510'); tg?.setBackgroundColor?.('#0a0510'); } catch(e){}
-  
-  const canvas = document.getElementById('gameCanvas');
-  const ctx = canvas.getContext('2d');
-  const overlay = document.getElementById('overlay');
-  const scoreEl = document.getElementById('scoreDisplay');
-  const highEl = document.getElementById('highDisplay');
-  const comboEl = document.getElementById('comboDisplay');
+  try { tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('#05010a'); tg?.setBackgroundColor?.('#05010a'); } catch(e){}
+  const haptic = (t='light') => { try { tg?.HapticFeedback?.impactOccurred(t); } catch(e){} };
 
-  let W, H;
+  /* ---------- НАСТРОЙКА CANVAS ---------- */
+  const bgCanvas = document.getElementById('bgCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  const gameCanvas = document.getElementById('gameCanvas');
+  const ctx = gameCanvas.getContext('2d');
+  let W, H, dpr;
+
   function resize() {
-    const dpr = window.devicePixelRatio || 1;
+    dpr = window.devicePixelRatio || 1;
     W = window.innerWidth;
     H = window.innerHeight;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
+    [bgCanvas, gameCanvas].forEach(c => {
+      c.width = W * dpr; c.height = H * dpr;
+      c.style.width = W + 'px'; c.style.height = H + 'px';
+    });
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener('resize', resize);
   resize();
 
-  /* ---------- Звуки ---------- */
+  /* ---------- АУДИО ДВИЖОК (SYNTHWAVE) ---------- */
   let audioCtx;
-  function playSound(freq, type, dur, vol=0.1) {
+  let isPlaying = false;
+  let bpm = 110;
+  let beatInterval;
+  let currentBeat = 0;
+
+  function initAudio() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playKick() {
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    if (type === 'sine' && freq > 400) osc.frequency.exponentialRampToValueAtTime(freq * 1.5, audioCtx.currentTime + dur);
-    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
     osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + dur);
+    osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+    gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.2);
   }
-  const haptic = (t='light') => { try { tg?.HapticFeedback?.impactOccurred(t); } catch(e){} };
 
-  /* ---------- Переменные игры ---------- */
-  const EMOJIS = ['🍾', '🍸', '🪩', '🎭', '🍒', '👠', '💍', '🌶️'];
-  const COLORS = ['#ff3fa4', '#a53bff', '#00e5ff', '#ffeb3b', '#ff6b6b'];
-  
-  let blocks = [];
-  let currentBlock = null;
-  let particles = [];
-  let stars = [];
+  function playBass(freq) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 400;
+    osc.type = 'sawtooth';
+    osc.frequency.value = freq;
+    osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+  }
+
+  function playArp(freq) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+  }
+
+  // Простой секвенсор
+  function sequencer() {
+    if (!isPlaying) return;
+    const time = audioCtx.currentTime;
+    
+    // Бочка на каждый удар
+    if (currentBeat % 4 === 0) playKick();
+    
+    // Бас (4 ноты)
+    const bassNotes = [55, 55, 65.4, 49]; // A1, A1, C2, G1
+    if (currentBeat % 2 === 0) {
+      playBass(bassNotes[(currentBeat / 2) % bassNotes.length]);
+    }
+
+    // Арпеджио (каждый 16-й шаг)
+    const arpNotes = [220, 261.6, 329.6, 392, 329.6, 261.6]; // A minor arpeggio
+    playArp(arpNotes[currentBeat % arpNotes.length]);
+
+    currentBeat++;
+    setTimeout(sequencer, (60 / bpm) * 1000 / 4); // 16th notes
+  }
+
+  function startAudio() {
+    initAudio();
+    if (!isPlaying) {
+      isPlaying = true;
+      currentBeat = 0;
+      sequencer();
+    }
+  }
+
+  /* ---------- СЮЖЕТ ---------- */
+  const story = [
+    { text: "Ты стоишь у входа в клуб 'Neon Nights'. Охрана — это AI-система.", next: "Взломать" },
+    { text: "Сканирую периметр... Найдена уязвимость в протоколе синхронизации.", next: "Подключиться" },
+    { text: "Твоя задача: ловить сигналы в такт битам. Если промахнешься — тревога.", next: "Начать взлом" },
+    { text: "Отлично. Ты внутри. Добро пожаловать на вечеринку, хакер.", next: "Играть" }
+  ];
+  let storyIndex = 0;
+  let gameActive = false;
   let score = 0;
-  let highScore = 0;
-  let combo = 1;
-  let gameState = 'menu'; 
-  let cameraY = 0;
-  let baseSpeed = 3.5;
-  let speed = 3.5;
-  let baseWidth = 0;
-  let blockHeight = 0;
+  let sync = 100; // Уровень тревоги (100% - всё хорошо, 0% - провал)
 
-  /* ---------- Фон (Звезды) ---------- */
-  function initStars() {
-    stars = [];
-    for(let i=0; i<50; i++) {
-      stars.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        size: Math.random() * 2 + 1,
-        speed: Math.random() * 0.5 + 0.1
-      });
-    }
-  }
-  initStars();
+  const storyBox = document.getElementById('story-box');
+  const storyText = document.getElementById('story-text');
+  const storyBtn = document.getElementById('story-btn');
+  const hudScore = document.getElementById('hudScore');
+  const hudSync = document.getElementById('hudSync');
+  const comboText = document.getElementById('comboText');
 
-  /* ---------- Загрузка рекорда ---------- */
-  function loadHighScore() {
-    if (tg?.CloudStorage) {
-      tg.CloudStorage.getItem('party_stack_high', (err, val) => {
-        if (val) highScore = parseInt(val); else highScore = parseInt(localStorage.getItem('pt_stack_high') || '0');
-        highEl.textContent = highScore;
-      });
+  function typeWriter(text, i = 0) {
+    if (i < text.length) {
+      storyText.innerHTML = text.substring(0, i + 1) + '<span style="opacity:0.5">_</span>';
+      setTimeout(() => typeWriter(text, i + 1), 30);
     } else {
-      highScore = parseInt(localStorage.getItem('pt_stack_high') || '0');
-      highEl.textContent = highScore;
-    }
-  }
-  function saveHighScore() {
-    if (score > highScore) {
-      highScore = score;
-      highEl.textContent = highScore;
-      localStorage.setItem('pt_stack_high', highScore);
-      if (tg?.CloudStorage) tg.CloudStorage.setItem('party_stack_high', highScore.toString());
+      storyText.innerHTML = text;
+      storyBtn.style.display = 'block';
     }
   }
 
-  /* ---------- Инициализация ---------- */
-  function initGame() {
-    // Делаем базовый блок чуть шире, чтобы новичкам было легче
-    baseWidth = Math.min(W * 0.7, 300);
-    blockHeight = baseWidth / 4;
-    blocks = [];
-    particles = [];
-    score = 0;
-    combo = 1;
-    cameraY = 0;
-    speed = baseSpeed;
-    scoreEl.textContent = '0';
-    comboEl.classList.remove('show');
-
-    // Базовый блок (фундамент)
-    blocks.push({
-      x: W/2 - baseWidth/2, 
-      y: H - 120, // Опускаем чуть выше нижнего края
-      w: baseWidth, 
-      h: blockHeight,
-      color: COLORS[Math.floor(Math.random()*COLORS.length)],
-      emoji: EMOJIS[Math.floor(Math.random()*EMOJIS.length)],
-      isBase: true
-    });
-
-    spawnBlock();
-    gameState = 'playing';
-    overlay.classList.add('hidden');
-  }
-
-  function spawnBlock() {
-    const prev = blocks[blocks.length - 1];
-    currentBlock = {
-      x: Math.random() > 0.5 ? 0 : W - prev.w,
-      y: prev.y - blockHeight,
-      w: prev.w,
-      h: blockHeight,
-      color: COLORS[Math.floor(Math.random()*COLORS.length)],
-      emoji: EMOJIS[Math.floor(Math.random()*EMOJIS.length)],
-      direction: Math.random() > 0.5 ? 1 : -1
-    };
-  }
-
-  /* ---------- Логика падения ---------- */
-  function dropBlock() {
-    if (gameState !== 'playing' || !currentBlock) return;
-    
-    const prev = blocks[blocks.length - 1];
-    const curr = currentBlock;
-    
-    // Вычисляем пересечение (насколько блок наложился на предыдущий)
-    const overlapLeft = Math.max(curr.x, prev.x);
-    const overlapRight = Math.min(curr.x + curr.w, prev.x + prev.w);
-    const overlapWidth = overlapRight - overlapLeft;
-
-    if (overlapWidth <= 0) {
-      // Полный промах - Game Over
-      gameState = 'gameover';
-      playSound(100, 'sawtooth', 0.5, 0.2);
-      haptic('heavy');
-      saveHighScore();
-      
-      // Анимация падения всего блока
-      particles.push({
-        x: curr.x + curr.w/2, y: curr.y, vx: 0, vy: 2, 
-        life: 1, color: curr.color, size: curr.w, isBlock: true, emoji: curr.emoji
-      });
-      
-      setTimeout(showGameOver, 500);
-      return;
-    }
-
-    // Идеальное попадание (погрешность 5 пикселей)
-    const isPerfect = Math.abs(curr.x - prev.x) < 5;
-    let finalX = overlapLeft;
-    
-    if (isPerfect) {
-      combo++;
-      score += 10 * combo;
-      playSound(600 + (combo * 50), 'sine', 0.15, 0.15);
-      haptic('medium');
-      finalX = prev.x; 
-      
-      comboEl.textContent = `ИДЕАЛЬНО! x${combo}`;
-      comboEl.classList.add('show');
-      setTimeout(() => comboEl.classList.remove('show'), 1000);
-      
-      // Взрыв искр
-      for(let i=0; i<15; i++) {
-        particles.push({
-          x: curr.x + curr.w/2, y: curr.y, vx: (Math.random()-0.5)*12, vy: (Math.random()-0.5)*12 - 2,
-          life: 1, color: '#00e5ff', size: Math.random()*4+2
-        });
-      }
+  function showStory() {
+    if (storyIndex < story.length) {
+      storyBox.classList.add('active');
+      storyBtn.style.display = 'none';
+      typeWriter(story[storyIndex].text);
+      storyBtn.textContent = story[storyIndex].next;
     } else {
-      combo = 1;
-      score += 1;
-      playSound(300, 'square', 0.1, 0.1);
-      haptic('light');
+      storyBox.classList.remove('active');
+      gameActive = true;
+      startAudio();
     }
-
-    // Отрезаем лишнюю часть
-    const cutOffWidth = curr.w - overlapWidth;
-    if (cutOffWidth > 0) {
-      const cutX = curr.x < prev.x ? curr.x : prev.x + prev.w;
-      // Летящий обрезок
-      particles.push({
-        x: cutX + cutOffWidth/2, y: curr.y, vx: (curr.x < prev.x ? -3 : 3), vy: -2,
-        life: 1, color: curr.color, size: cutOffWidth, isBlock: true, emoji: curr.emoji
-      });
-    }
-
-    // Приземляем блок
-    curr.x = finalX;
-    curr.w = overlapWidth;
-    blocks.push({ ...curr });
-    scoreEl.textContent = score;
-
-    // Ускоряем игру с каждым блоком
-    speed = baseSpeed + (blocks.length * 0.15);
-    spawnBlock();
   }
 
-  /* ---------- Цикл отрисовки ---------- */
-  function loop() {
-    requestAnimationFrame(loop);
-    
-    // Очистка экрана и отрисовка фона
-    ctx.fillStyle = '#0a0510';
-    ctx.fillRect(0, 0, W, H);
-    
-    // Движение звезд
-    stars.forEach(s => {
-      s.y += s.speed;
-      if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
-      ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.5 + 0.1})`;
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI*2); ctx.fill();
+  storyBtn.onclick = () => {
+    initAudio();
+    storyIndex++;
+    showStory();
+  };
+
+  document.getElementById('start-btn').onclick = () => {
+    document.getElementById('start-screen').style.display = 'none';
+    showStory();
+  };
+
+  /* ---------- ИГРОВАЯ МЕХАНИКА (РИТМ-ИГРА) ---------- */
+  let rings = [];
+  let particles = [];
+  let shake = 0;
+  let targetRadius = 60;
+  let spawnTimer = 0;
+  let lastTime = 0;
+
+  function spawnRing() {
+    rings.push({
+      radius: 250,
+      speed: 150, // Пикселей в секунду
+      color: '#00ffff',
+      hit: false
     });
-
-    if (gameState === 'playing' && currentBlock) {
-      // Движение текущего блока влево-вправо
-      currentBlock.x += speed * currentBlock.direction;
-      if (currentBlock.x <= 0) { currentBlock.x = 0; currentBlock.direction = 1; }
-      if (currentBlock.x + currentBlock.w >= W) { currentBlock.x = W - currentBlock.w; currentBlock.direction = -1; }
-
-      // Логика камеры: плавно сдвигаем экран вниз, когда башня растет
-      const topBlock = blocks[blocks.length - 1];
-      let targetCamY = 0;
-      // Если верхний блок поднялся выше 1/3 экрана, начинаем скроллить
-      if (topBlock.y < H / 3) {
-          targetCamY = (H / 3) - topBlock.y;
-      }
-      cameraY += (targetCamY - cameraY) * 0.1;
-    }
-
-    ctx.save();
-    ctx.translate(0, cameraY); // Применяем камеру ко всем блокам
-    
-    // Рисуем башню
-    blocks.forEach(b => drawBlock(b));
-
-    // Рисуем текущий падающий блок и линию прицела
-    if (gameState === 'playing' && currentBlock) {
-      drawBlock(currentBlock);
-      
-      // Линия прицела
-      ctx.beginPath();
-      ctx.setLineDash([5, 5]);
-      ctx.moveTo(currentBlock.x + currentBlock.w / 2, currentBlock.y + currentBlock.h);
-      ctx.lineTo(currentBlock.x + currentBlock.w / 2, H + Math.abs(cameraY));
-      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    ctx.restore();
-
-    // Обработка частиц (искры и отвалившиеся куски)
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx; p.y += p.vy; 
-      
-      if (p.isBlock) {
-        p.vy += 0.4; // Гравитация для кусков
-      } else {
-        p.vy += 0.5; // Гравитация для искр
-        p.vx *= 0.98; // Трение
-      }
-      
-      p.life -= 0.02;
-
-      if (p.life <= 0 || p.y > H + 200) { particles.splice(i, 1); continue; }
-      
-      ctx.globalAlpha = Math.max(0, p.life);
-      if (p.isBlock) {
-        ctx.fillStyle = p.color;
-        ctx.fillRect(p.x - p.size/2, p.y, p.size, blockHeight);
-        // Эмодзи на отвалившемся куске
-        if(p.size > 30) {
-          ctx.font = `${Math.min(p.size * 0.5, blockHeight * 0.8)}px "Apple Color Emoji",serif`;
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#fff';
-          ctx.fillText(p.emoji, p.x, p.y + blockHeight/2);
-        }
-      } else {
-        ctx.fillStyle = p.color;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    }
   }
 
-  function drawBlock(b) {
-    // Свечение (неон)
-    ctx.shadowColor = b.color;
-    ctx.shadowBlur = 15;
-    ctx.fillStyle = b.color;
-    
-    // Скругленные углы
-    const r = 8;
-    ctx.beginPath();
-    ctx.moveTo(b.x + r, b.y);
-    ctx.arcTo(b.x + b.w, b.y, b.x + b.w, b.y + b.h, r);
-    ctx.arcTo(b.x + b.w, b.y + b.h, b.x, b.y + b.h, r);
-    ctx.arcTo(b.x, b.y + b.h, b.x, b.y, r);
-    ctx.arcTo(b.x, b.y, b.x + b.w, b.y, r);
-    ctx.closePath();
-    ctx.fill();
-
-    // Блик сверху для объема
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.fillRect(b.x + 4, b.y + 4, b.w - 8, Math.max(4, b.h * 0.15));
-
-    // Эмодзи
-    if (b.w > 30) {
-      ctx.font = `${Math.min(b.w * 0.5, b.h * 0.7)}px "Apple Color Emoji","Segoe UI Emoji",serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#fff';
-      ctx.fillText(b.emoji, b.x + b.w / 2, b.y + b.h / 2 + 2);
-    }
-  }
-
-  /* ---------- Управление ---------- */
   function handleTap(e) {
-    if (e) e.preventDefault();
-    if (gameState === 'playing') {
-      dropBlock();
+    if (!gameActive) return;
+    initAudio();
+    
+    // Ищем кольцо, которое ближе всего к цели
+    let hitRing = null;
+    let minDiff = 999;
+    
+    rings.forEach(r => {
+      const diff = Math.abs(r.radius - targetRadius);
+      if (diff < 40 && diff < minDiff) { // Окно хита - 40 пикселей
+        minDiff = diff;
+        hitRing = r;
+      }
+    });
+
+    if (hitRing) {
+      // Попадание!
+      hitRing.hit = true;
+      rings = rings.filter(r => r !== hitRing);
+      
+      const isPerfect = minDiff < 15;
+      if (isPerfect) {
+        score += 100;
+        sync = Math.min(100, sync + 5);
+        showCombo("PERFECT!", '#ff00ff');
+        haptic('heavy');
+        for(let i=0; i<20; i++) spawnParticles(W/2, H/2, '#ff00ff');
+      } else {
+        score += 50;
+        sync = Math.min(100, sync + 2);
+        showCombo("GOOD", '#00ffff');
+        haptic('light');
+        for(let i=0; i<10; i++) spawnParticles(W/2, H/2, '#00ffff');
+      }
+    } else {
+      // Промах (тап в пустоту)
+      sync -= 10;
+      shake = 15;
+      haptic('rigid');
+      if (sync <= 0) gameOver();
     }
+    
+    updateHUD();
   }
 
   window.addEventListener('pointerdown', handleTap);
 
-  /* ---------- UI ---------- */
-  function showGameOver() {
-    overlay.classList.remove('hidden');
-    document.getElementById('ovTitle').textContent = 'Вечеринка окончена 🥴';
-    document.getElementById('ovText').innerHTML = `Высота башни: <b>${blocks.length}</b> блоков<br>Очки: <b>${score}</b>`;
-    document.getElementById('startBtn').textContent = 'Ещё раз';
-    // Сбрасываем оставшиеся куски
-    particles = particles.filter(p => !p.isBlock);
+  function showCombo(text, color) {
+    comboText.textContent = text;
+    comboText.style.color = color;
+    comboText.style.textShadow = `0 0 20px ${color}`;
+    comboText.classList.add('show');
+    setTimeout(() => comboText.classList.remove('show'), 300);
   }
 
-  document.getElementById('startBtn').onclick = (e) => {
-    e.stopPropagation();
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    initGame();
-  };
+  function spawnParticles(x, y, color) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = Math.random() * 5 + 2;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1, color
+    });
+  }
 
-  /* ---------- Старт ---------- */
-  loadHighScore();
-  loop();
+  function updateHUD() {
+    hudScore.textContent = score;
+    hudSync.textContent = sync + '%';
+    hudSync.style.color = sync < 30 ? '#ff0000' : '#00ffff';
+  }
+
+  function gameOver() {
+    gameActive = false;
+    isPlaying = false;
+    sync = 100;
+    score = 0;
+    storyIndex = 0;
+    updateHUD();
+    rings = [];
+    particles = [];
+    
+    document.getElementById('start-screen').style.display = 'flex';
+    document.getElementById('start-screen').querySelector('h1').innerHTML = 'СИСТЕМА<br>ВЗЛОМАНА';
+    document.getElementById('start-screen').querySelector('p').textContent = 'ТРЕВОГА. ОХРАНА ВЫЗВАНА.';
+    document.getElementById('start-btn').textContent = 'Перезапуск';
+    storyBox.classList.remove('active');
+  }
+
+  /* ---------- РЕНДЕР ---------- */
+  
+  // Фон (Синтвейв сетка)
+  let gridOffset = 0;
+  function drawBackground() {
+    bgCtx.fillStyle = '#05010a';
+    bgCtx.fillRect(0, 0, W, H);
+
+    // Солнце/Горизонт
+    const horizon = H * 0.6;
+    const grad = bgCtx.createLinearGradient(0, horizon - 100, 0, horizon);
+    grad.addColorStop(0, 'rgba(255, 0, 255, 0)');
+    grad.addColorStop(1, 'rgba(255, 0, 255, 0.2)');
+    bgCtx.fillStyle = grad;
+    bgCtx.fillRect(0, horizon - 100, W, 100);
+
+    // Сетка
+    bgCtx.strokeStyle = 'rgba(255, 0, 255, 0.3)';
+    bgCtx.lineWidth = 1;
+
+    // Вертикальные линии
+    bgCtx.beginPath();
+    for (let x = 0; x <= W; x += 40) {
+      bgCtx.moveTo(x, H);
+      bgCtx.lineTo(W/2 + (x - W/2) * 0.1, horizon); // Сходятся к центру
+    }
+    bgCtx.stroke();
+
+    // Горизонтальные линии (движутся)
+    gridOffset = (gridOffset + 2) % 40;
+    bgCtx.beginPath();
+    for (let y = horizon; y < H; y += 40) {
+      let actualY = y + gridOffset;
+      if (actualY > H) continue;
+      // Кривая перспективы
+      let perspectiveY = horizon + Math.pow((actualY - horizon) / (H - horizon), 2) * (H - horizon);
+      bgCtx.moveTo(0, perspectiveY);
+      bgCtx.lineTo(W, perspectiveY);
+    }
+    bgCtx.stroke();
+
+    // Блик на горизонте
+    bgCtx.fillStyle = 'rgba(0, 255, 255, 0.1)';
+    bgCtx.fillRect(0, horizon, W, 2);
+  }
+
+  // Игровой цикл
+  function loop(timestamp) {
+    requestAnimationFrame(loop);
+    if (!lastTime) lastTime = timestamp;
+    const dt = (timestamp - lastTime) / 1000;
+    lastTime = timestamp;
+
+    drawBackground();
+    
+    // Тряска экрана
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate(Math.random() * shake - shake/2, Math.random() * shake - shake/2);
+      shake *= 0.9;
+      if (shake < 1) shake = 0;
+    }
+
+    ctx.clearRect(0, 0, W, H);
+
+    if (gameActive) {
+      // Спавн колец
+      spawnTimer += dt;
+      if (spawnTimer > 1.2) { // Каждые 1.2 секунды
+        spawnRing();
+        spawnTimer = 0;
+      }
+
+      const centerX = W / 2;
+      const centerY = H / 2;
+
+      // Рисуем цель
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, targetRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ff00ff';
+      ctx.lineWidth = 4;
+      ctx.shadowBlur = 20;
+      ctx.shadowColor = '#ff00ff';
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Рисуем кольца
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const r = rings[i];
+        r.radius -= r.speed * dt; // Летят к центру
+
+        // Если кольцо прошло центр - это мисс
+        if (r.radius < targetRadius - 20) {
+          rings.splice(i, 1);
+          sync -= 5;
+          updateHUD();
+          shake = 5;
+          if (sync <= 0) gameOver();
+          continue;
+        }
+
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, r.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = r.radius < targetRadius + 40 && r.radius > targetRadius - 40 ? '#ffffff' : '#00ffff';
+        ctx.lineWidth = 2;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#00ffff';
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // Частицы
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      p.vx *= 0.95; p.vy *= 0.95; // Трение
+      p.life -= 0.02;
+      
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+  }
+
+  requestAnimationFrame(loop);
+
 })();
 </script>
 </body>
